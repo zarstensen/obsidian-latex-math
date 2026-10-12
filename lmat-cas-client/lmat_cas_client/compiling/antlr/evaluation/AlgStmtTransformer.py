@@ -1,12 +1,16 @@
 # mypy: disable-error-code=operator
-from lmat_cas_client.compiling.antlr.ast.AlgStmtAst import SpVal
-from collections.abc import Callable
 from enum import Enum
 from typing import cast
 
 import attrs
 import sympy as sp
 
+# HELLO FROM THE PAST:
+# the next step is to figure out a clean API for this, its not great that you have to impicitly know that you have to first reolve IR things before passing
+# to a_expr_2_sympy, but variable resolving is fine to not do?
+# ideally just pass to a_expr_2_sympy and it somehow just works...
+
+from lmat_cas_client.compiling.antlr.ast.AlgStmtAst import SpVal
 from lmat_cas_client.compiling.antlr.ast.AstNode import (
     AstNode,
     LocRange,
@@ -298,7 +302,7 @@ def symbol_2_str(symbol: Ast.Symbol, subscript: Ast.Subscript | None):
             for slot in slots:
                 match slot:
                     case expr if isinstance(expr, Ast.AExpr):
-                        slot_strs.append(lmat_latex(a_expr_2_sympy(slot)))
+                        slot_strs.append(lmat_latex(a_expr_2_sympy(slot, Scope())))
                     case None:
                         slot_strs.append("")
                     case _:
@@ -435,7 +439,7 @@ def a_expr_2_sympy(expr: Ast.AExpr, s: Scope) -> sp.Basic | sp.MatrixBase:
             return Functions.derangements(cast(sp.Expr, ev(n, s)))
 
         case Ast.Factorial(_, expr):
-            return sp.factorial(expr)
+            return sp.factorial(ev(expr, s))
 
         case Ast.Percent(_, expr):
             return sp.Mul(cast(sp.Expr, ev(expr, s)), 100**-1)
