@@ -1,5 +1,6 @@
 # mypy: disable-error-code=operator
 from lmat_cas_client.compiling.antlr.ast.AlgStmtAst import SpVal
+from collections.abc import Callable
 from enum import Enum
 from typing import cast
 
@@ -36,8 +37,8 @@ def literal_sp_comparer(scope: Scope) -> LiteralParam.EqChecker:
     Check if 2 literal parameters are considered equal, in the context of the given scope.
     This checks if their transformed sympy values are equal.
     """
-    return lambda la, lb: a_expr_2_sympy(la.literal, scope) == a_expr_2_sympy(
-        lb.literal, scope
+    return lambda la, lb: (
+        a_expr_2_sympy(la.literal, scope) == a_expr_2_sympy(lb.literal, scope)
     )
 
 
@@ -159,120 +160,49 @@ def a_expr_resolve_ambig_calls(
             )
 
 
-def a_expr_sub_bindings(
+def try_substitute_a_expr(
     expr: Ast.AExpr, scope: Scope, lit_eq_checker: LiteralParam.EqChecker
 ) -> Ast.AExpr:
     """
-    Goes through the given expr and substitutes values in the AST, based on bindings in the provided scope.
+    Try to substitute the given AExpr with a binding in the given scope.
+    If no such binding can be found, the original expression is returned.
     """
-
-    # first, substitute all the child AExprs of the current AST Node.
-    # otherwise we would get an incorrect signature later
-    # there are also some special cases where we dont want to
-    # substitute bindigns for specific children, such as in \sum_{x=...},
-    # we dont want to try to substitute 'x' for a potential bound value.
-    def sub(c):
-        return a_expr_sub_bindings(c, scope, lit_eq_checker)
-
-    match expr:
-        # TODO: also eval at here...
-        case (
-            Ast.Sum(_, sexpr, var, _)
-            | Ast.Product(_, sexpr, var, _)
-            | Ast.Limit(_, sexpr, var, _, _)
-        ):
-            # if an AstNode introduces a variable / symbol, this symbol must be temporarily unbounded in the scope.
-
-            # first substitute bindings in fields which should use the current scope.
-            # in the above cases, its the expr field which we want to evaluate with a new scope.
-            # we also dont want to try to substitute in the value of the variable itself, in the field which stores the variable.
-            # e.g. \sum_{i=0}^9 i
-            #            ^      ^
-            #            we dont want to substitute either of these occurenses of the symbol 'i'
-            subbed_expr = visit_children(
-                expr,
-                sub,
-                {
-                    attrs.fields(Ast.Sum).var,
-                    attrs.fields(Ast.Sum).expr,
-                    attrs.fields(Ast.Product).var,
-                    attrs.fields(Ast.Product).expr,
-                    attrs.fields(Ast.Limit).var,
-                    attrs.fields(Ast.Limit).expr,
-                },
-            )
-
-            var_signature = Signature.from_a_expr(var)
-            assert var_signature is not None
-
-            # TODO: comments
-            var_binding_id = scope.resolve(var_signature, lit_eq_checker)
-
-            if var_binding_id is not None:
-                var_signature, _ = scope.get_binding(var_binding_id)
-
-                var_new_binding_id = scope.register_single(
-                    (var_signature, None), var_binding_id
-                )
-
-            subbed_expr = attrs.evolve(
-                subbed_expr, expr=a_expr_sub_bindings(sexpr, scope, lit_eq_checker)
-            )
-
-            if var_binding_id is not None:
-                scope.unregister_single(var_new_binding_id)
-
-            return subbed_expr
-        case _:
-            expr = visit_children(
-                expr,
-                sub,
-                {
-                    attrs.fields(Ast.Integral).diff,
-                    attrs.fields(Ast.Differential).differentials,
-                },
-            )
-
     # get the signature for the potential substitution target
+    # something something have to evaluate first
     signature = Signature.from_a_expr(expr)
 
-    if signature is not None:
-        resolved_binding_id = scope.resolve(signature, lit_eq_checker)
+    # expression cannot be translated to a binding signature,
+    # so we cant event attempt to search for a binding.
+    if signature is None:
+        return expr
 
-        if resolved_binding_id is not None:
-            # a binding has been found for the expression at this point
-            # now we need to transform its bound value, and introduce new bindings in the scope,
-            # coming from binding the signature to the resolved binding.
-            binding_signature, bound_val = scope.get_binding(resolved_binding_id)
+    # now search if the given signature has a binding in the scope
+    resolved_binding_id = scope.resolve(signature, lit_eq_checker)
 
-            bindings = binding_signature.bind(signature, lit_eq_checker)
+    if resolved_binding_id is None:
+        return expr
 
-            # also make sure definitions are substituted in the bindings...
-            bindings = tuple(
-                (sig, a_expr_sub_bindings(val, scope, lit_eq_checker))
-                for (sig, val) in bindings
-            )
+    # a binding has been found for the expression at this point
+    # now we need to transform its bound value, and introduce new bindings in the scope,
+    # coming from binding the signature to the resolved binding.
+    binding_signature, bound_val = scope.get_binding(resolved_binding_id)
 
-            binding_ids = scope.register(bindings)
+    bindings = binding_signature.bind(signature, lit_eq_checker)
 
-            # instead of recursively calling a_expr_subs here,
-            # we call a_expr_2_sympy and memoize the result instead.
-            # this greatly improves performance for recursive bindings with multiple recursive variables.
-            sp_expr = a_expr_2_sympy(bound_val, scope)
+    binding_ids = scope.register(bindings)
 
-            scope.unregister(binding_ids)
+    # we call a_expr_2_sympy and memoize the result.
+    # this greatly improves performance for recursive bindings with multiple recursive variables.
+    sp_expr = a_expr_2_sympy(bound_val, scope)
 
-            sp_const = Ast.SympyConstant(bound_val.ctx, sp_expr)
+    scope.unregister(binding_ids)
 
-            if not isinstance(bound_val, Ast.SympyConstant):
-				# register the cached binding, with the original binding as its parent.
-				# this ensures the cached entry is also removed when the original binding is removed.
-                scope.register_single((signature, sp_const), resolved_binding_id)
+    sp_const = Ast.SympyConstant(bound_val.ctx, sp_expr)
 
-            return sp_const
+    if not isinstance(bound_val, Ast.SympyConstant):
+        scope.register_single((binding_signature, sp_const), resolved_binding_id)
 
-    # we were not able to substitute the expr, so just return it instead.
-    return expr
+    return sp_const
 
 
 # Transform an Ast.AlgStmt into a CasExpr,
@@ -358,13 +288,6 @@ def a_expr_2_cas_expr(expr: Ast.AExpr, scope: Scope) -> CasExprV2:
     return ((a_expr_2_sympy(expr, scope), ctx_to_loc(expr.ctx)),)
 
 
-def a_expr_2_sympy(expr: Ast.AExpr, s: Scope) -> SpVal:
-    expr = a_expr_sub_bindings(
-        a_expr_resolve_ambig_calls(expr, s)[0], s, literal_sp_comparer(s)
-    )
-    return _a_expr_2_sympy(expr)
-
-
 def symbol_2_str(symbol: Ast.Symbol, subscript: Ast.Subscript | None):
     match (symbol, subscript):
         case Ast.Symbol(_, name), None:
@@ -375,7 +298,7 @@ def symbol_2_str(symbol: Ast.Symbol, subscript: Ast.Subscript | None):
             for slot in slots:
                 match slot:
                     case expr if isinstance(expr, Ast.AExpr):
-                        slot_strs.append(lmat_latex(_a_expr_2_sympy(slot)))
+                        slot_strs.append(lmat_latex(a_expr_2_sympy(slot)))
                     case None:
                         slot_strs.append("")
                     case _:
@@ -390,8 +313,25 @@ def symbol_2_str(symbol: Ast.Symbol, subscript: Ast.Subscript | None):
 
 # Transform an Ast.AExpr into a sympy expression,
 # Substituting variables defined in the given scope along the way.
-def _a_expr_2_sympy(expr: Ast.AExpr) -> SpVal:
-    ev = _a_expr_2_sympy
+def a_expr_2_sympy(expr: Ast.AExpr, s: Scope) -> sp.Basic | sp.MatrixBase:
+    ev = a_expr_2_sympy
+
+    def ev_omit_definition(expr: Ast.AExpr, var: Ast.AExpr, s: Scope):
+
+        var_signature = Signature.from_a_expr(var)
+        assert (
+            var_signature is not None
+        )  # TODO: this should *technically* be an exception
+
+        # if the variable has a definition, make sure it is not used when evaluating the expression
+        var_binding_id = s.register_single((var_signature, None))
+        sp_expr = ev(expr, s)
+        s.unregister_single(var_binding_id)
+
+        return sp_expr
+
+    expr = try_substitute_a_expr(expr, s, literal_sp_comparer(s))
+
     # TODO: scope should not be here, it should be in a_expr_subs
     match expr:
         case Ast.ApplyFunc(_, _, _):
@@ -402,6 +342,8 @@ def _a_expr_2_sympy(expr: Ast.AExpr) -> SpVal:
 
         case Ast.SubscriptOp(_, expr, subscript):
             # TODO: check if expr is indexable, if not raise / assert
+            # wait no...
+            assert False
             return None
 
         case Ast.Symbol():
@@ -415,51 +357,51 @@ def _a_expr_2_sympy(expr: Ast.AExpr) -> SpVal:
 
         case Ast.Matrix(_, elems, beg_cmd, end_cmd):
             return MutableLatexMatrix(
-                [[ev(e) for e in r] for r in elems],
+                [[ev(e, s) for e in r] for r in elems],
                 env_begin=beg_cmd,
                 env_end=end_cmd,
             )
 
         case Ast.DetMatrix(_, elems):
-            return sp.Matrix([[ev(e) for e in r] for r in elems]).det()
+            return sp.Matrix([[ev(e, s) for e in r] for r in elems]).det()
 
         case Ast.ExpOp(_, base, exp):
-            return ev(base) ** ev(exp)
+            return ev(base, s) ** ev(exp, s)
 
         case Ast.MultOp(_, lhs, rhs):
-            return ev(lhs) * ev(rhs)
+            return ev(lhs, s) * ev(rhs, s)
 
         case Ast.XProdOp(_, lhs, rhs):
-            return MatrixUtils.ensure_matrix(ev(lhs)).cross(ev(rhs))
+            return MatrixUtils.ensure_matrix(ev(lhs, s)).cross(ev(rhs, s))
 
         case Ast.DotProd(_, lhs, rhs):
-            return MatrixUtils.ensure_matrix(ev(lhs)).dot(
-                ev(rhs), conjugate_convention="right"
+            return MatrixUtils.ensure_matrix(ev(lhs, s)).dot(
+                ev(rhs, s), conjugate_convention="right"
             )
 
         case Ast.DivOp(_, lhs, rhs):
-            return ev(lhs) / ev(rhs)
+            return ev(lhs, s) / ev(rhs, s)
 
         case Ast.ModOp(_, lhs, rhs):
-            return sp.Mod(ev(lhs), ev(rhs))
+            return sp.Mod(ev(lhs, s), ev(rhs, s))
 
         case Ast.AddOp(_, lhs, rhs):
-            return ev(lhs) + ev(rhs)
+            return ev(lhs, s) + ev(rhs, s)
 
         case Ast.SubOp(_, lhs, rhs):
-            return ev(lhs) - ev(rhs)
+            return ev(lhs, s) - ev(rhs, s)
 
         case Ast.UPlusOp(_, op):
-            return +ev(op)
+            return +ev(op, s)
 
         case Ast.UMinusOp(_, op):
-            return -ev(op)
+            return -ev(op, s)
 
         case Ast.Parens(_, expr):
-            return ev(expr)
+            return ev(expr, s)
 
         case Ast.Abs(_, expr):
-            evd_expr = ev(expr)
+            evd_expr = ev(expr, s)
 
             if MatrixUtils.is_matrix(evd_expr):
                 return cast(sp.MatrixBase, evd_expr).det()
@@ -467,73 +409,93 @@ def _a_expr_2_sympy(expr: Ast.AExpr) -> SpVal:
             return sp.Abs(evd_expr)
 
         case Ast.Norm(_, expr):
-            return MatrixUtils.ensure_matrix(ev(expr)).norm()
+            return MatrixUtils.ensure_matrix(ev(expr, s)).norm()
 
         case Ast.UnitVec(_, expr):
-            return MatrixUtils.ensure_matrix(ev(expr)).normalized()
+            return MatrixUtils.ensure_matrix(ev(expr, s)).normalized()
 
         case Ast.Floor(_, expr):
-            return sp.floor(ev(expr))
+            return sp.floor(ev(expr, s))
 
         case Ast.Ceil(_, expr):
-            return sp.ceiling(ev(expr))
+            return sp.ceiling(ev(expr, s))
 
         case Ast.Conjugate(_, expr):
-            return sp.conjugate(ev(expr))
+            return sp.conjugate(ev(expr, s))
 
         case Ast.Binom(_, n, k):
-            return sp.binomial(ev(n), ev(k))
+            return sp.binomial(ev(n, s), ev(k, s))
 
         case Ast.Permutations(_, n, r):
-            return Functions.permutations(cast(sp.Expr, ev(n)), cast(sp.Expr, ev(r)))
+            return Functions.permutations(
+                cast(sp.Expr, ev(n, s)), cast(sp.Expr, ev(r, s))
+            )
 
         case Ast.Derangements(_, n):
-            return Functions.derangements(cast(sp.Expr, ev(n)))
+            return Functions.derangements(cast(sp.Expr, ev(n, s)))
 
         case Ast.Factorial(_, expr):
             return sp.factorial(expr)
 
         case Ast.Percent(_, expr):
-            return sp.Mul(cast(sp.Expr, ev(expr)), 100**-1)
+            return sp.Mul(cast(sp.Expr, ev(expr, s)), 100**-1)
 
         case Ast.Permille(_, expr):
-            return sp.Mul(cast(sp.Expr, ev(expr)), 1000**-1)
+            return sp.Mul(cast(sp.Expr, ev(expr, s)), 1000**-1)
 
         case Ast.Sum(_, expr, var, bounds):
             start, end = bounds
-            return sp.Sum(ev(expr), (ev(var), ev(start), ev(end)))
+
+            return sp.Sum(
+                ev_omit_definition(expr, var, s),
+                (ev(var, Scope()), ev(start, s), ev(end, s)),
+            )
 
         case Ast.Product(_, expr, var, bounds):
             start, end = bounds
-            return sp.Product(ev(expr), (ev(var), ev(start), ev(end)))
+
+            return sp.Product(
+                ev_omit_definition(expr, var, s), (ev(var, s), ev(start, s), ev(end, s))
+            )
 
         case Ast.Integral(_, expr, diff, None):
-            return sp.integrate(ev(expr), ev(diff))
+            return sp.integrate(ev(expr, s), ev(diff, Scope()))
 
         case Ast.Integral(_, expr, diff, bounds):
             assert bounds is not None
             start, end = bounds
-            return sp.integrate(ev(expr), (ev(diff), ev(start), ev(end)))
+            return sp.integrate(
+                ev(expr, s), (ev(diff, Scope()), ev(start, s), ev(end, s))
+            )
 
         case Ast.Differential(_, expr, diffs):
             return sp.diff(
-                ev(expr),
-                ((ev(diff), ev(deg) if deg is not None else 1) for diff, deg in diffs),
+                ev(expr, s),
+                (
+                    (ev(diff, Scope()), ev(deg, s) if deg is not None else 1)
+                    for diff, deg in diffs
+                ),
             )
 
         case Ast.Limit(_, expr, var, point_of_approach, dir):
-            return sp.limit(ev(expr), ev(var), ev(point_of_approach), dir.value)
+            return sp.limit(
+                ev_omit_definition(expr, var, s),
+                ev(var, Scope()),
+                ev(point_of_approach, s),
+                dir.value,
+            )
 
         case Ast.EvalAt(_, _, _, _):
+            # TODO: implement
             assert False
             return None
 
         case Ast.Root(_, expr, None):
-            return sp.sqrt(ev(expr))
+            return sp.sqrt(ev(expr, s))
 
         case Ast.Root(_, expr, index):
             assert index is not None
-            return sp.root(ev(expr), ev(index))
+            return sp.root(ev(expr, s), ev(index, s))
 
         case Ast.SympyConstant(_, val):
             return val

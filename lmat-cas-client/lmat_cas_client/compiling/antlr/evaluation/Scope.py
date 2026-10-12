@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Callable, Iterable, MutableMapping, Self, cast
+from collections.abc import Callable, Iterable, MutableMapping
+from typing import Self, cast
 
 from attrs import frozen
 from sortedcontainers import SortedList
@@ -107,7 +108,6 @@ class Signature:
             # lone symbol: x
             case Ast.Symbol(_, symbol_name):
                 head_id = symbol_name
-                pass
             # subscripted symbol: x_i
             case Ast.SubscriptOp(_, Ast.Symbol(_, symbol_name), subscript) if all(
                 isinstance(slot, Ast.AExpr) for slot in subscript.slots
@@ -278,7 +278,6 @@ class Scope:
             BindingId to be used for reregistering or unregistering the binding.
         """
         binding_id = self._next_id
-        self._next_id += 1
 
         if parent is not None:
             assert parent in self._bindings
@@ -287,9 +286,12 @@ class Scope:
         self._bindings[binding_id] = binding
 
         signature, _ = binding
+
         self._signature_priority_list[signature.group_key()].add(
             (signature.override_priority_key(), binding_id)
         )
+
+        self._next_id += 1
 
         return binding_id
 

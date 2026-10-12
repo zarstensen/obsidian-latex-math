@@ -1,4 +1,5 @@
 # type: ignore
+from lmat_cas_client.compiling.antlr.evaluation.Scope import Scope
 import html
 import sys
 from time import time
@@ -13,16 +14,9 @@ from antlr4 import (
 )
 from antlr4.tree.Tree import ErrorNodeImpl, TerminalNodeImpl, Tree
 
-from lmat_cas_client.compiling.antlr.evaluation.AlgStmtTransformer import a_expr_2_sympy
-from lmat_cas_client.compiling.antlr.evaluation.DefStmtTransformer import (
-    binding_stmts_2_bindings,
-)
-from lmat_cas_client.compiling.antlr.evaluation.Scope import Scope
-from lmat_cas_client.compiling.antlr.parser.AlgStmtGrammar import AlgStmtGrammar
-from lmat_cas_client.compiling.antlr.parser.AlgStmtLexer import AlgStmtLexer
-
-from .parser.DefStmtGrammar import DefStmtGrammar
-from .parser.DefStmtLexer import DefStmtLexer
+from .evaluation.CasExprTransformer import alg_stmt_2_cas_expr, a_expr_resolve_ambig_calls
+from .AlgExprGrammar import AlgExprGrammar
+from .AlgExprLexer import AlgExprLexer
 
 IN_FILE = "in.txt"
 OUT_FILE = "out.dot"
@@ -188,10 +182,7 @@ if parser.getNumberOfSyntaxErrors() > 0:
 with open(OUT_FILE, "w") as f:
     _ = f.write(str(r))
 
-print(f"======== AST ========\n{tree.res}")
-print(f"Parse Time: {end - start} s")
-start = time()
-print(f"======== EVAL ========\n{binding_stmts_2_bindings(tree.res)}")
-end = time()
-print(f"Eval Time: {end - start} s")
+print(f"======== AST ========\n{a_expr_resolve_ambig_calls(tree.res, Scope())[0]}")
+print(f"Parse Time: {end - start} ms")
+print(f"======== EVAL ========\n{alg_stmt_2_cas_expr(a_expr_resolve_ambig_calls(tree.res), Scope())}")
 
