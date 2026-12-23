@@ -11,13 +11,13 @@ from lmat_cas_client.compiling.antlr.ast.AstNode import AstNode
 class SignatureStmt(AstNode):
     head: AlgStmtAst.Symbol
     subscript: AlgStmtAst.Subscript | None
-    func_args: tuple[AlgStmtAst.AExpr] | None
+    func_args: tuple[AlgStmtAst.AlgStmt] | None
 
 
 @frozen
 class Definition(AstNode):
     signature: SignatureStmt
-    body: AlgStmtAst.AExpr | None
+    body: AlgStmtAst.AlgStmt | None
 
 
 @frozen

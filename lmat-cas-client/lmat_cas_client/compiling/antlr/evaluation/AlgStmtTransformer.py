@@ -10,7 +10,7 @@ import sympy as sp
 # to a_expr_2_sympy, but variable resolving is fine to not do?
 # ideally just pass to a_expr_2_sympy and it somehow just works...
 
-from lmat_cas_client.compiling.antlr.ast.AlgStmtAst import SpVal
+from lmat_cas_client.compiling.antlr.ast.AlgStmtAst import SympyValue
 from lmat_cas_client.compiling.antlr.ast.AstNode import (
     AstNode,
     LocRange,
@@ -63,8 +63,8 @@ class AmbigCallResolution(Enum):
 
 
 def a_expr_resolve_ambig_calls(
-    expr: Ast.AExpr, scope: Scope
-) -> tuple[Ast.AExpr, AmbigCallResolution]:
+    expr: Ast.AlgStmt, scope: Scope
+) -> tuple[Ast.AlgStmt, AmbigCallResolution]:
     """
     Given an AlgStmt AST and a Scope which it should be transformed in,
     this function recursively resolves all AmbigApplyFunc nodes in the AST.
@@ -122,7 +122,7 @@ def a_expr_resolve_ambig_calls(
 
             # resolve ambiguity and keep the resolution enum
             unambig_val, strat = a_expr_resolve_ambig_calls(val, scope)
-            assert isinstance(unambig_val, Ast.AExpr)
+            assert isinstance(unambig_val, Ast.AlgStmt)
 
             # resolve ambiguities in the rest of the expr
             unambig_expr = visit_children(
@@ -165,8 +165,8 @@ def a_expr_resolve_ambig_calls(
 
 
 def try_substitute_a_expr(
-    expr: Ast.AExpr, scope: Scope, lit_eq_checker: LiteralParam.EqChecker
-) -> Ast.AExpr:
+    expr: Ast.AlgStmt, scope: Scope, lit_eq_checker: LiteralParam.EqChecker
+) -> Ast.AlgStmt:
     """
     Try to substitute the given AExpr with a binding in the given scope.
     If no such binding can be found, the original expression is returned.
@@ -214,7 +214,7 @@ def try_substitute_a_expr(
 # and picks the correct function to call, based on the type of expr.
 def alg_stmt_2_cas_expr(expr: Ast.AlgStmt, scope: Scope) -> CasExprV2:
     match expr:
-        case _ if isinstance(expr, Ast.AExpr):
+        case _ if isinstance(expr, Ast.AlgStmt):
             return a_expr_2_cas_expr(expr, scope)
         case _ if isinstance(expr, Ast.Rel):
             return rel_2_cas_expr(expr, scope)
@@ -288,7 +288,7 @@ def rel_2_cas_expr(rel: Ast.Rel, scope: Scope) -> CasExprV2:
 
 
 # Transform an Ast.AExpr into a CasExpr
-def a_expr_2_cas_expr(expr: Ast.AExpr, scope: Scope) -> CasExprV2:
+def a_expr_2_cas_expr(expr: Ast.AlgStmt, scope: Scope) -> CasExprV2:
     return ((a_expr_2_sympy(expr, scope), ctx_to_loc(expr.ctx)),)
 
 
@@ -301,7 +301,7 @@ def symbol_2_str(symbol: Ast.Symbol, subscript: Ast.Subscript | None):
 
             for slot in slots:
                 match slot:
-                    case expr if isinstance(expr, Ast.AExpr):
+                    case expr if isinstance(expr, Ast.AlgStmt):
                         slot_strs.append(lmat_latex(a_expr_2_sympy(slot, Scope())))
                     case None:
                         slot_strs.append("")
@@ -317,10 +317,10 @@ def symbol_2_str(symbol: Ast.Symbol, subscript: Ast.Subscript | None):
 
 # Transform an Ast.AExpr into a sympy expression,
 # Substituting variables defined in the given scope along the way.
-def a_expr_2_sympy(expr: Ast.AExpr, s: Scope) -> sp.Basic | sp.MatrixBase:
+def a_expr_2_sympy(expr: Ast.AlgStmt, s: Scope) -> sp.Basic | sp.MatrixBase:
     ev = a_expr_2_sympy
 
-    def ev_omit_definition(expr: Ast.AExpr, var: Ast.AExpr, s: Scope):
+    def ev_omit_definition(expr: Ast.AlgStmt, var: Ast.AlgStmt, s: Scope):
 
         var_signature = Signature.from_a_expr(var)
         assert (
@@ -398,7 +398,7 @@ def a_expr_2_sympy(expr: Ast.AExpr, s: Scope) -> sp.Basic | sp.MatrixBase:
         case Ast.UPlusOp(_, op):
             return +ev(op, s)
 
-        case Ast.UMinusOp(_, op):
+        case Ast.UnaryMinusOp(_, op):
             return -ev(op, s)
 
         case Ast.Parens(_, expr):

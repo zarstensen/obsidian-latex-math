@@ -18,9 +18,10 @@ from sympy import *
 from sympy import Expr
 from sympy.logic.boolalg import *
 
+
 class TestAntlr:
 
-	def test_test(self):
-		comp = LatexToCasExprCompiler()
-		ce = comp.compile("1 + 1^2 - \\frac12", {})
-		pass
+    def test_test(self):
+        comp = LatexToCasExprCompiler()
+        ce = comp.compile("1 + 1^2 - \\frac12 + f_{x,y}(10)", {})
+        pass

@@ -1233,7 +1233,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self.node_t = rule_t(type)
             self.lhs = None # A_exprContext
             self.expr = None # A_exprContext
@@ -1309,7 +1309,7 @@ class AlgStmtGrammar ( Parser ):
                 elif token in [14]:
                     self.state = 181
                     self.match(AlgStmtGrammar.MINUS)
-                    localctx.node_t = Ast.UMinusOp
+                    localctx.node_t = Ast.UnaryMinusOp
                     pass
                 else:
                     raise NoViableAltException(self)
@@ -1402,7 +1402,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self.node_t = rule_t(type)
             self.lhs = None # Mult_exprContext
             self._primary_a_expr = None # Primary_a_exprContext
@@ -1600,7 +1600,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self.base = None # AtomContext
             self._postfix_op = None # Postfix_opContext
             self._integral = None # IntegralContext
@@ -1808,7 +1808,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self._int_bounds = None # Int_boundsContext
             self.diff = None # A_exprContext
             self.recip_integrand = None # Latex_cmd_argContext
@@ -1924,7 +1924,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self._latex_cmd_arg = None # Latex_cmd_argContext
             self.diff_l = None # A_exprContext
             self.diff_r = None # A_exprContext
@@ -2182,7 +2182,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self.lim_var = None # SymbolContext
             self.lim_poa = None # A_exprContext
             self._a_expr = None # A_exprContext
@@ -2323,7 +2323,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self.node_t = rule_t(type)
             self._series_range_args = None # Series_range_argsContext
             self._a_expr = None # A_exprContext
@@ -2451,7 +2451,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self.expr = None # A_exprContext
             self._eval_at_arg = None # Eval_at_argContext
 
@@ -2565,7 +2565,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self._primary_symbol = None # Primary_symbolContext
             self._NUMBER = None # Token
 
@@ -2634,7 +2634,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self._atom = None # AtomContext
             self._a_expr = None # A_exprContext
 
@@ -2714,7 +2714,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self._atom = None # AtomContext
             self._cmd_func = None # Cmd_funcContext
             self._a_expr = None # A_exprContext
@@ -2805,7 +2805,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.op = rule_t(Callable[[ParserRuleContext, Ast.AExpr], Ast.PostfixOp])
+            self.op = rule_t(Callable[[ParserRuleContext, Ast.AlgStmt], Ast.PostfixOp])
             self.exp = None # Pow_argContext
             self.subscript = None # Subscript_argContext
 
@@ -2928,7 +2928,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(list[Ast.AExpr], [])
+            self.res = rule_t(list[Ast.AlgStmt], [])
             self._a_expr = None # A_exprContext
 
         def a_expr(self, i:int=None):
@@ -3002,7 +3002,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(tuple[Ast.AExpr | None, Ast.AExpr | None])
+            self.res = rule_t(tuple[Ast.AlgStmt | None, Ast.AlgStmt | None])
             self.beg = None # A_exprContext
             self.delim = None # Token
             self.end = None # A_exprContext
@@ -3420,7 +3420,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.bounds = rule_t(tuple[Ast.AExpr, Ast.AExpr] | None)
+            self.bounds = rule_t(tuple[Ast.AlgStmt, Ast.AlgStmt] | None)
             self.upper = None # Latex_cmd_argContext
             self.lower = None # Latex_cmd_argContext
 
@@ -3595,7 +3595,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(list[tuple[Ast.AExpr, Ast.AExpr | None]], [])
+            self.res = rule_t(list[tuple[Ast.AlgStmt, Ast.AlgStmt | None]], [])
 
         def diff_var(self, i:int=None):
             if i is None:
@@ -3761,9 +3761,9 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.symb = rule_t(Ast.AExpr)
-            self.start = rule_t(Ast.AExpr)
-            self.end = rule_t(Ast.AExpr)
+            self.symb = rule_t(Ast.AlgStmt)
+            self.start = rule_t(Ast.AlgStmt)
+            self.end = rule_t(Ast.AlgStmt)
             self.var = None # A_exprContext
             self.s = None # A_exprContext
             self.e = None # Pow_argContext
@@ -3888,7 +3888,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(list[tuple[Ast.AExpr, Ast.AExpr], ...], [])
+            self.res = rule_t(list[tuple[Ast.AlgStmt, Ast.AlgStmt], ...], [])
             self.var = None # A_exprContext
             self.sub = None # A_exprContext
 
@@ -3977,8 +3977,8 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.subs_start = rule_t(tuple[tuple[Ast.AExpr, Ast.AExpr], ...])
-            self.subs_end = rule_t(tuple[tuple[Ast.AExpr, Ast.AExpr], ...] | None)
+            self.subs_start = rule_t(tuple[tuple[Ast.AlgStmt, Ast.AlgStmt], ...])
+            self.subs_end = rule_t(tuple[tuple[Ast.AlgStmt, Ast.AlgStmt], ...] | None)
             self._eval_at_sub_vars = None # Eval_at_sub_varsContext
             self.sstart = None # Eval_at_sub_varsContext
             self.send = None # Eval_at_sub_varsContext
@@ -4113,7 +4113,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self._ID = None # Token
             self._COMMAND = None # Token
 
@@ -4181,7 +4181,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self._DELTA = None # Token
             self._primary_symbol = None # Primary_symbolContext
 
@@ -4238,7 +4238,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self._primary_symbol = None # Primary_symbolContext
             self._delta_symbol = None # Delta_symbolContext
 
@@ -4308,7 +4308,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self._a_expr = None # A_exprContext
             self.lhs = None # A_exprContext
             self.rhs = None # A_exprContext
@@ -4491,7 +4491,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self.n = None # A_exprContext
             self.op = None # Token
             self.k = None # A_exprContext
@@ -4578,7 +4578,7 @@ class AlgStmtGrammar ( Parser ):
                         from antlr4.error.Errors import FailedPredicateException
                         raise FailedPredicateException(self, "$ID.text == 'C'")
                     self.state = 754
-                    if not ((None if localctx.op is None else localctx.op.text) in Ast.CombOpId):
+                    if not ((None if localctx.op is None else localctx.op.text) in Ast.CombinatorialOpId):
                         from antlr4.error.Errors import FailedPredicateException
                         raise FailedPredicateException(self, "($op.text in Ast.CombOpId)")
                     self.state = 755
@@ -4587,7 +4587,7 @@ class AlgStmtGrammar ( Parser ):
                     localctx.k = self.a_expr(0)
                     self.state = 757
                     self.match(AlgStmtGrammar.RBRACE)
-                    localctx.res = Ast.combOpFromId(localctx, localctx.n.res, localctx.k.res, Ast.CombOpId((None if localctx.op is None else localctx.op.text)))
+                    localctx.res = Ast.combOpFromId(localctx, localctx.n.res, localctx.k.res, Ast.CombinatorialOpId((None if localctx.op is None else localctx.op.text)))
                     pass
 
                 elif la_ == 2:
@@ -4640,7 +4640,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self.num = None # Latex_cmd_argContext
             self.den = None # Latex_cmd_argContext
             self.n = None # Latex_cmd_argContext
@@ -4788,7 +4788,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(list[Ast.AExpr])
+            self.res = rule_t(list[Ast.AlgStmt])
             self._a_expr = None # A_exprContext
 
         def a_expr(self, i:int=None):
@@ -4874,7 +4874,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(list[list[Ast.AExpr]], [])
+            self.res = rule_t(list[list[Ast.AlgStmt]], [])
             self._matrix_row = None # Matrix_rowContext
 
         def matrix_row(self, i:int=None):
@@ -5056,7 +5056,7 @@ class AlgStmtGrammar ( Parser ):
         def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
             super().__init__(parent, invokingState)
             self.parser = parser
-            self.res = rule_t(Ast.AExpr)
+            self.res = rule_t(Ast.AlgStmt)
             self._matrix_body = None # Matrix_bodyContext
 
         def BEGIN_V_MATRIX(self):
@@ -5156,7 +5156,7 @@ class AlgStmtGrammar ( Parser ):
          
 
             if predIndex == 7:
-                return ((None if localctx.op is None else localctx.op.text) in Ast.CombOpId)
+                return ((None if localctx.op is None else localctx.op.text) in Ast.CombinatorialOpId)
          
 
             if predIndex == 8:

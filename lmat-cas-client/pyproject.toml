@@ -32,20 +32,33 @@ cache_dir = ".mypy_cache"
 check_untyped_defs = true
 cache_fine_grained = true
 enable_error_code = ["explicit-override", "override", "exhaustive-match"]
-exclude = "(\\.venv|\\.mypy_cache|/tests/)"
+exclude = "(^|/)(\\.venv[^/]*|\\.mypy_cache|tests)/"
 
 [[tool.mypy.overrides]]
-module = ["sympy.*", "jsonpickle.*", "antlr4.*"]
+module = ["sympy.*"]
+follow_untyped_imports = false
+ignore_missing_imports = true
+strict_equality = false
+
+[[tool.mypy.overrides]]
+module = [ "jsonpickle.*", "antlr4.*"]
 follow_untyped_imports = true
 ignore_missing_imports = true
 strict_equality = false
 
 [[tool.mypy.overrides]]
-
 module = [
-    "lmat_cas_client.compiling.antlr.ExprGrammar",
-    "lmat_cas_client.compiling.antlr.ExprLexer",
+    "lmat_cas_client.compiling.antlr.parser.AlgStmtGrammar",
+    "lmat_cas_client.compiling.antlr.parser.AlgStmtGrammarListener",
+    "lmat_cas_client.compiling.antlr.parser.AlgStmtGrammarVisitor",
+    "lmat_cas_client.compiling.antlr.parser.AlgStmtLexer",
+
+    "lmat_cas_client.compiling.antlr.parser.DefStmtGrammar",
+    "lmat_cas_client.compiling.antlr.parser.DefStmtGrammarListener",
+    "lmat_cas_client.compiling.antlr.parser.DefStmtGrammarVisitor",
+    "lmat_cas_client.compiling.antlr.parser.DefStmtLexer",
 ]
+
 disable_error_code = [
     "explicit-override",
     "import-untyped",

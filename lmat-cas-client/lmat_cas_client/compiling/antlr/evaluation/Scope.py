@@ -25,7 +25,7 @@ class LiteralParam:
     :class:`LiteralParam` s store the same *value*, regardless of the structure of the individual ASTs themselves.
     """
 
-    literal: Ast.AExpr
+    literal: Ast.AlgStmt
 
 
 LiteralParams = tuple[LiteralParam, ...]
@@ -88,7 +88,7 @@ class Signature:
     arg_params: Params = ()
 
     @staticmethod
-    def from_a_expr(a_expr: Ast.AExpr) -> Signature | None:
+    def from_a_expr(a_expr: Ast.AlgStmt) -> Signature | None:
         """
         Tries to convert the given :class:`~Ast.AExpr` into a :class:`Signature`.
         This is only possible if the expression is a symbol (optionally with a subscript) or a function application.
@@ -101,8 +101,8 @@ class Signature:
         """
         head_id = None
         subscript_form = Ast.SubscriptForm()
-        index_params: tuple[Ast.AExpr, ...] = ()
-        arg_params: tuple[Ast.AExpr, ...] = ()
+        index_params: tuple[Ast.AlgStmt, ...] = ()
+        arg_params: tuple[Ast.AlgStmt, ...] = ()
 
         match a_expr:
             # lone symbol: x
@@ -110,11 +110,11 @@ class Signature:
                 head_id = symbol_name
             # subscripted symbol: x_i
             case Ast.SubscriptOp(_, Ast.Symbol(_, symbol_name), subscript) if all(
-                isinstance(slot, Ast.AExpr) for slot in subscript.slots
+                isinstance(slot, Ast.AlgStmt) for slot in subscript.slots
             ):
                 head_id = symbol_name
                 subscript_form = subscript.form
-                index_params = cast(tuple[Ast.AExpr, ...], subscript.slots)
+                index_params = cast(tuple[Ast.AlgStmt, ...], subscript.slots)
             # function call: f(x)
             case Ast.ApplyFunc(_, Ast.Symbol(_, symbol_name), args):
                 head_id = symbol_name
@@ -122,10 +122,10 @@ class Signature:
             # function call with subscripted symbol: f_i(x)
             case Ast.ApplyFunc(
                 _, Ast.SubscriptOp(_, Ast.Symbol(_, symbol_name), subscript), args
-            ) if all(isinstance(slot, Ast.AExpr) for slot in subscript.slots):
+            ) if all(isinstance(slot, Ast.AlgStmt) for slot in subscript.slots):
                 head_id = symbol_name
                 subscript_form = subscript.form
-                index_params = cast(tuple[Ast.AExpr, ...], subscript.slots)
+                index_params = cast(tuple[Ast.AlgStmt, ...], subscript.slots)
                 arg_params = args
             case _:
                 return None
@@ -232,9 +232,9 @@ class Signature:
         )
 
 
-OptBinding = tuple[Signature, Ast.AExpr | None]
+OptBinding = tuple[Signature, Ast.AlgStmt | None]
 
-Binding = tuple[Signature, Ast.AExpr]
+Binding = tuple[Signature, Ast.AlgStmt]
 
 
 class Scope:

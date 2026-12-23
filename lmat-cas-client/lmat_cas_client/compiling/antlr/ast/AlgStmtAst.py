@@ -11,16 +11,16 @@ from attrs import frozen
 from .AstNode import AstNode
 
 
-class CombOpId(Enum):
+class CombinatorialOpId(Enum):
     Permutations = "P"
     Combinations = "C"
 
 
-def combOpFromId(ctx: ParserRuleContext, n: AExpr, kr: AExpr, op: CombOpId):
+def combOpFromId(ctx: ParserRuleContext, n: AExpr, kr: AExpr, op: CombinatorialOpId):
     match op:
-        case CombOpId.Permutations:
+        case CombinatorialOpId.Permutations:
             return Permutations(ctx, n, kr)
-        case CombOpId.Combinations:
+        case CombinatorialOpId.Combinations:
             return Binom(ctx, n, kr)
 
 # ======== misc ========
@@ -37,38 +37,38 @@ Ir = AmbigApplyFunc
 
 
 @frozen
-class RelOp(AstNode, ABC):
+class RelationalOp(AstNode, ABC):
     lhs: AExpr
     rhs: AExpr | Rel
 
 
 @frozen
-class Eq(RelOp):
+class Eq(RelationalOp):
     pass
 
 
 @frozen
-class Neq(RelOp):
+class Neq(RelationalOp):
     pass
 
 
 @frozen
-class Lt(RelOp):
+class Lt(RelationalOp):
     pass
 
 
 @frozen
-class Lte(RelOp):
+class Lte(RelationalOp):
     pass
 
 
 @frozen
-class Gt(RelOp):
+class Gt(RelationalOp):
     pass
 
 
 @frozen
-class Gte(RelOp):
+class Gte(RelationalOp):
     pass
 
 
@@ -168,7 +168,7 @@ class SubOp(ABinOp):
 
 
 @frozen
-class UMinusOp(AUnaryOp):
+class UnaryMinusOp(AUnaryOp):
     pass
 
 
@@ -322,7 +322,7 @@ class DetMatrix(AstNode):
     elements: list[list[AExpr]]
 
 
-SpVal = sp.Basic | sp.MatrixBase
+SympyValue = sp.Basic | sp.MatrixBase
 
 
 @frozen
@@ -333,7 +333,7 @@ class SympyConstant(AstNode):
     or avoiding repeating computations multiple times.
     """
 
-    value: SpVal
+    value: SympyValue
 
 
 AExpr = (
@@ -348,7 +348,7 @@ AExpr = (
     | DivOp
     | AddOp
     | SubOp
-    | UMinusOp
+    | UnaryMinusOp
     | UPlusOp
     | Sum
     | Product

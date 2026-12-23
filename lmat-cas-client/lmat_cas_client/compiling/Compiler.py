@@ -1,4 +1,8 @@
-from lmat_cas_client.compiling.antlr.evaluation.AlgStmtTransformer import a_expr_resolve_ambig_calls
+from lmat_cas_client.compiling.antlr.definitions.definition_store import DefinitionStore
+from lmat_cas_client.compiling.antlr.evaluator.sympy_evaluator import SympyEvaluator
+from lmat_cas_client.compiling.antlr.evaluation.AlgStmtTransformer import (
+    a_expr_resolve_ambig_calls,
+)
 from abc import ABC, abstractmethod
 from typing import Any, override
 
@@ -35,7 +39,7 @@ class Compiler[**PTransform, TRes](ABC):
         pass
 
 
-CasExprCompiler = Compiler[[Scope], CasExprV2]
+CasExprCompiler = Compiler[[DefinitionStore], CasExprV2]
 
 
 class CompileError(Exception):
@@ -49,7 +53,7 @@ class LatexToCasExprCompiler(CasExprCompiler):
     """
 
     @override
-    def compile(self, latex_str: str, scope: Scope) -> CasExprV2:
+    def compile(self, latex_str: str, definition_store: DefinitionStore) -> CasExprV2:
         """
         Compile the given latex string to a sympy expression.
         Args:
@@ -76,7 +80,7 @@ class LatexToCasExprCompiler(CasExprCompiler):
         if err_listener.has_errors():
             raise err_listener.build_parse_error(latex_str)
 
-        return alg_stmt_2_cas_expr(ast, scope)
+        return SympyEvaluator().evaluate(ast, definition_store)
 
 
 class LatexToLogicCasExprCompiler(CasExprCompiler):
@@ -86,7 +90,7 @@ class LatexToLogicCasExprCompiler(CasExprCompiler):
     """
 
     @override
-    def compile(self, latex_str: str, scope: Scope) -> CasExprV2:
+    def compile(self, latex_str: str, definition_store: DefinitionStore) -> CasExprV2:
         return ()
         # ast = cas_logic_expr_parser.parse(latex_str)
         #

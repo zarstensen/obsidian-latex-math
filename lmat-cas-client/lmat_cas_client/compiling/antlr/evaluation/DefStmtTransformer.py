@@ -36,10 +36,10 @@ def binding_stmt_2_binding(stmt: BindingStmt) -> OptBinding:
     assert False, "unreachable"
 
 
-def extract_symbols(expr: AlgStmtAst.AExpr) -> set[AlgStmtAst.AExpr]:
-    symbols: set[AlgStmtAst.AExpr] = set()
+def extract_symbols(expr: AlgStmtAst.AlgStmt) -> set[AlgStmtAst.AlgStmt]:
+    symbols: set[AlgStmtAst.AlgStmt] = set()
 
-    def combine_child(c: AlgStmtAst.AExpr):
+    def combine_child(c: AlgStmtAst.AlgStmt):
         symbols.update(extract_symbols(c))
         return c
 
@@ -48,9 +48,9 @@ def extract_symbols(expr: AlgStmtAst.AExpr) -> set[AlgStmtAst.AExpr]:
             symbols.add(expr)
 
             for slot in subscript.slots:
-                if isinstance(slot, AlgStmtAst.AExpr) and Signature.from_a_expr(slot) is not None:
+                if isinstance(slot, AlgStmtAst.AlgStmt) and Signature.from_a_expr(slot) is not None:
                         pass
-                elif isinstance(slot, AlgStmtAst.AExpr):
+                elif isinstance(slot, AlgStmtAst.AlgStmt):
                         combine_child(slot)
                 elif isinstance(slot, tuple):
                     for e in slot:
@@ -74,13 +74,13 @@ def definition_2_binding(definition: Definition) -> OptBinding:
         )
 
         assert all(
-            isinstance(slot, AlgStmtAst.AExpr)
+            isinstance(slot, AlgStmtAst.AlgStmt)
             for slot in definition.signature.subscript.slots
         )
         subscript_form = definition.signature.subscript.form
 
         for slot in definition.signature.subscript.slots:
-            assert isinstance(slot, AlgStmtAst.AExpr)
+            assert isinstance(slot, AlgStmtAst.AlgStmt)
             if slot in symbols_in_body:
                 signature = Signature.from_a_expr(slot)
                 assert signature is not None
@@ -114,7 +114,7 @@ def assumption_2_binding(assumption: Assumption) -> OptBinding:
 
     if assumption.signature.subscript is not None:
         assert all(
-            isinstance(slot, AlgStmtAst.AExpr)
+            isinstance(slot, AlgStmtAst.AlgStmt)
             for slot in assumption.signature.subscript.slots
         )
         subscript_form = assumption.signature.subscript.form
