@@ -10,10 +10,11 @@ from lmat_cas_client.compiling.definition.Resolver import (
 from lmat_cas_client.compiling.transforming.cas_expr.UndefinedAtomsTransformer import (
     BodyStrat,
     LhsStrat,
+    NoUnitStrat,
     RhsStrat,
     SymbolStrat,
 )
-from lmat_cas_client.compiling.transforming.Ir import ir_strat
+from lmat_cas_client.compiling.transforming.Ir import Ir, SupportsDefault, ir_strat
 from lmat_cas_client.math_lib import Functions, MatrixUtils
 from lmat_cas_client.math_lib.SymbolUtils import symbols_variable_order
 from sympy import *
@@ -21,7 +22,12 @@ from sympy.core.function import UndefinedFunction
 from sympy.tensor.array import derive_by_array
 
 
-def _try_raise_exponent(arg: Expr, exponent: Expr | int | None):
+def _try_raise_exponent(arg: Expr, exponent: Expr | Ir | int | None):
+    if isinstance(exponent, Ir):
+        strat = exponent.resolve((NoUnitStrat, SupportsDefault))
+        assert strat is not None
+        exponent = strat.value
+
     if exponent is not None and exponent != 1:
         return pow(arg, exponent)
     else:
@@ -58,7 +64,7 @@ class BuiltInFunctionsTransformer(Transformer):
     def __init__(self, definition_resolver: DefinitionResolver):
         self.__resolver = definition_resolver
 
-    @ir_strat(arg=LhsStrat)
+    @ir_strat(exponent=NoUnitStrat, arg=(LhsStrat, NoUnitStrat))
     def trig_function(
         self, func_token: Token, exponent: Expr | int | None, arg: Expr
     ) -> Expr:
@@ -81,27 +87,27 @@ class BuiltInFunctionsTransformer(Transformer):
 
         return _try_raise_exponent(trig_func(arg), exponent)
 
-    @ir_strat()
+    @ir_strat(numerator=NoUnitStrat, denominator=NoUnitStrat)
     def frac(self, numerator: Expr, denominator: Expr) -> Expr:
         return numerator * denominator**-1
 
-    @ir_strat()
+    @ir_strat(n=NoUnitStrat, k=NoUnitStrat)
     def binom(self, n: Expr, k: Expr) -> Expr:
         return binomial(n, k)
 
-    @ir_strat()
+    @ir_strat(arg=NoUnitStrat)
     def sqrt(self, degree: Expr | None, arg: Expr) -> Expr:
         if degree is None:
             return sqrt(arg)
         else:
             return root(arg, degree)
 
-    @ir_strat()
+    @ir_strat(arg=NoUnitStrat)
     def conjugate(self, arg: Expr) -> Expr:
         return conjugate(arg)
 
     @func_exp(exp_pos=2)
-    @ir_strat(arg=LhsStrat)
+    @ir_strat(arg=(LhsStrat, NoUnitStrat))
     def log_implicit_base(self, func_token: Token, arg: Expr) -> Expr:
         log_type = func_token.type
         base = 10 if log_type == "FUNC_LG" else None
@@ -114,30 +120,30 @@ class BuiltInFunctionsTransformer(Transformer):
         return log_val
 
     @func_exp(exp_pos=3)
-    @ir_strat(arg=LhsStrat)
+    @ir_strat(base=NoUnitStrat, arg=(LhsStrat, NoUnitStrat))
     def log_explicit_base(self, _func_token: Token, base: Expr, arg: Expr) -> Expr:
         return log(arg, base)
 
-    @ir_strat(arg=LhsStrat)
+    @ir_strat(exponent=NoUnitStrat, base=NoUnitStrat, arg=(LhsStrat, NoUnitStrat))
     def log_explicit_base_exponent_first(
         self, func_token: Token, exponent, base: Expr, arg: Expr
     ) -> Expr:
         return self.log_explicit_base(func_token, base, exponent, arg)
 
     @func_exp()
-    @ir_strat(arg=LhsStrat)
+    @ir_strat(arg=(LhsStrat, NoUnitStrat))
     def exponential(self, arg: Expr) -> Expr:
         return exp(arg)
 
-    @ir_strat(arg=RhsStrat)
+    @ir_strat(arg=(RhsStrat, NoUnitStrat))
     def factorial(self, arg: Expr) -> Expr:
         return factorial(arg)
 
-    @ir_strat(arg=RhsStrat)
+    @ir_strat(arg=(RhsStrat, NoUnitStrat))
     def percent(self, arg: Expr) -> Expr:
         return Mul(arg, 100**-1)
 
-    @ir_strat(arg=RhsStrat)
+    @ir_strat(arg=(RhsStrat, NoUnitStrat))
     def permille(self, arg: Expr) -> Expr:
         return Mul(arg, 1000**-1)
 
@@ -149,7 +155,7 @@ class BuiltInFunctionsTransformer(Transformer):
     def lower_gamma(self, s: Expr, x: Expr) -> Expr:
         return lowergamma(s, x)
 
-    @ir_strat(arg=LhsStrat)
+    @ir_strat(arg=(LhsStrat, NoUnitStrat))
     def limit(
         self, symbol: Expr, approach_value: Expr, direction: str | None, arg: Expr
     ) -> Expr:
@@ -158,22 +164,22 @@ class BuiltInFunctionsTransformer(Transformer):
         return limit(arg, symbol, approach_value, direction)
 
     @func_exp()
-    @ir_strat(val=LhsStrat)
+    @ir_strat(val=(LhsStrat, NoUnitStrat))
     def real_part(self, val: Expr) -> Expr:
         return re(val)
 
     @func_exp()
-    @ir_strat(val=LhsStrat)
+    @ir_strat(val=(LhsStrat, NoUnitStrat))
     def imaginary_part(self, val: Expr) -> Expr:
         return im(val)
 
     @func_exp()
-    @ir_strat(val=LhsStrat)
+    @ir_strat(val=(LhsStrat, NoUnitStrat))
     def argument(self, val: Expr) -> Expr:
         return arg(val)
 
     @func_exp()
-    @ir_strat(val=LhsStrat)
+    @ir_strat(val=(LhsStrat, NoUnitStrat))
     def sign(self, val: Expr) -> Expr:
         return sign(val)
 
@@ -205,7 +211,7 @@ class BuiltInFunctionsTransformer(Transformer):
     def min(self, args: Iterator[Expr]):
         return Min(*args)
 
-    @ir_strat(symbol=SymbolStrat)
+    @ir_strat(symbol=SymbolStrat, exponent=NoUnitStrat)
     def diff_symbol_exponent(self, symbol: Symbol, exponent: Expr | None):
         return (symbol, 1 if exponent is None else exponent)
 
@@ -213,7 +219,7 @@ class BuiltInFunctionsTransformer(Transformer):
     def diff_symbol_arg_list(self, *arg_list: tuple[Expr, Expr]):
         return [*arg_list]
 
-    @ir_strat(expr=BodyStrat)
+    @ir_strat(power=NoUnitStrat, expr=(BodyStrat, NoUnitStrat))
     def derivative_symbols_first(
         self, power: Optional[Expr], symbols: Iterable[tuple[Symbol, int]], expr: Expr
     ):
@@ -226,13 +232,13 @@ class BuiltInFunctionsTransformer(Transformer):
 
         return diff(expr, *symbols)
 
-    @ir_strat(expr=BodyStrat)
+    @ir_strat(power=NoUnitStrat, expr=BodyStrat)
     def derivative_func_first(
         self, power: Optional[Expr], expr: Expr, symbols: Iterable[tuple[Symbol, int]]
     ):
         return self.derivative_symbols_first(power, symbols, expr)
 
-    @ir_strat(expr=BodyStrat, symbol=SymbolStrat)
+    @ir_strat(expr=(BodyStrat, NoUnitStrat), symbol=SymbolStrat)
     def derivative_phys_symbols_first(
         self, power: Optional[Expr], symbol: Symbol, expr: Expr
     ):
@@ -248,7 +254,7 @@ class BuiltInFunctionsTransformer(Transformer):
             power, [(symbol, int(power) if power is not None else 1)], expr
         )
 
-    @ir_strat(expr=(RhsStrat, BodyStrat))
+    @ir_strat(expr=(RhsStrat, BodyStrat, NoUnitStrat))
     def derivative_prime(self, expr: Expr, primes: Token):
         body, variables = self._expr_as_function(expr, range(0, 2))
 
@@ -262,7 +268,7 @@ class BuiltInFunctionsTransformer(Transformer):
         expr = 1 if expr is None else expr
         return integrate(expr, symbol)
 
-    @ir_strat()
+    @ir_strat(lower_bound=NoUnitStrat, upper_bound=NoUnitStrat)
     def integral_lower_bound_first(
         self,
         lower_bound: Expr,
@@ -273,7 +279,7 @@ class BuiltInFunctionsTransformer(Transformer):
         expr = 1 if expr is None else expr
         return integrate(expr, (symbol, lower_bound, upper_bound))
 
-    @ir_strat()
+    @ir_strat(upper_bound=NoUnitStrat, lower_bound=NoUnitStrat)
     def integral_upper_bound_first(
         self, upper_bound: Expr, lower_bound: Expr, expr: Expr | None, symbol: Expr
     ):
@@ -281,7 +287,7 @@ class BuiltInFunctionsTransformer(Transformer):
 
     # Series Specific Implementations
 
-    @ir_strat()
+    @ir_strat(end_iter=NoUnitStrat, expression=NoUnitStrat)
     def sum_start_iter_first(
         self,
         iter_symbol: Expr,
@@ -292,7 +298,7 @@ class BuiltInFunctionsTransformer(Transformer):
     ) -> Expr:
         return Sum(expression, (iter_symbol, start_iter, end_iter))
 
-    @ir_strat()
+    @ir_strat(end_iter=NoUnitStrat, expression=NoUnitStrat)
     def sum_end_iter_first(
         self,
         end_iter: Expr,
@@ -305,7 +311,7 @@ class BuiltInFunctionsTransformer(Transformer):
             iter_symbol, separator, start_iter, end_iter, expression
         )
 
-    @ir_strat()
+    @ir_strat(end_iter=NoUnitStrat, expression=NoUnitStrat)
     def product_start_iter_first(
         self,
         iter_symbol: Expr,
@@ -316,7 +322,7 @@ class BuiltInFunctionsTransformer(Transformer):
     ) -> Expr:
         return Product(expression, (iter_symbol, start_iter, end_iter))
 
-    @ir_strat()
+    @ir_strat(end_iter=NoUnitStrat, expression=NoUnitStrat)
     def product_end_iter_first(
         self,
         end_iter: Expr,
@@ -342,27 +348,27 @@ class BuiltInFunctionsTransformer(Transformer):
         )
 
     @func_exp()
-    @ir_strat(mat=LhsStrat)
+    @ir_strat(mat=(LhsStrat, NoUnitStrat))
     def determinant(self, mat: Expr) -> Expr:
         return MatrixUtils.ensure_matrix(mat).det()
 
     @func_exp()
-    @ir_strat(mat=LhsStrat)
+    @ir_strat(mat=(LhsStrat, NoUnitStrat))
     def trace(self, mat: Expr) -> Expr:
         return MatrixUtils.ensure_matrix(mat).trace()
 
     @func_exp()
-    @ir_strat(mat=LhsStrat)
+    @ir_strat(mat=(LhsStrat, NoUnitStrat))
     def adjugate(self, mat: Expr) -> Expr:
         return MatrixUtils.ensure_matrix(mat).adjugate()
 
     @func_exp()
-    @ir_strat(mat=LhsStrat)
+    @ir_strat(mat=(LhsStrat, NoUnitStrat))
     def rref(self, mat: Expr) -> Expr:
         return MatrixUtils.ensure_matrix(mat).rref()[0]
 
     @func_exp()
-    @ir_strat(vector=LhsStrat)
+    @ir_strat(vector=(LhsStrat, NoUnitStrat))
     def unitvec(self, vector: Expr) -> Expr:
         return MatrixUtils.ensure_matrix(vector).normalized()
 
@@ -519,7 +525,7 @@ class BuiltInFunctionsTransformer(Transformer):
     def lcm(self, a: Expr, b: Expr) -> Expr:
         return lcm(a, b)
 
-    @ir_strat()
+    @ir_strat(a=NoUnitStrat, b=NoUnitStrat)
     def modulo(self, a: Expr, b: Expr) -> Expr:
         return Mod(a, b)
 
@@ -551,7 +557,7 @@ class BuiltInFunctionsTransformer(Transformer):
     def indicies_1d(self, index: Expr | slice):
         return index
 
-    @ir_strat()
+    @ir_strat(index_target=NoUnitStrat)
     def complement_indexing(
         self,
         index_target: MatrixBase,
@@ -600,7 +606,7 @@ class BuiltInFunctionsTransformer(Transformer):
                     ],
                 ])
 
-    @ir_strat()
+    @ir_strat(index_target=NoUnitStrat)
     def standard_indexing(
         self,
         index_target: MatrixBase,

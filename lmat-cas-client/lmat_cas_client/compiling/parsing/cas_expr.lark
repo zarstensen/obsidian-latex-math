@@ -27,7 +27,6 @@ relation: (_align* _rel_op)? expression (_rel_op expression)* (_rel_op _align*)?
 // here exponentiation, fractions, binomials are loosly seen as functions.
 ?factor: exponentiation_ext
     | factor_func_arg
-    | unit
     | function_noarg
 
 // matches all factors which may be passed to a mathematical function (excluding postfix functions) as an argument
@@ -50,9 +49,9 @@ relation: (_align* _rel_op)? expression (_rel_op expression)* (_rel_op _align*)?
 // various rules for grouping expressions surrounded by delimiters.
 _delimitedfactor: parenthesees_expression | brackets_expression | braces_expression
 
-?parenthesees_expression: _L_PAREN expression _R_PAREN
-?braces_expression: _L_BRACE expression _R_BRACE
-?brackets_expression: _L_BRACKET expression _R_BRACKET
+parenthesees_expression: _L_PAREN expression _R_PAREN
+braces_expression: _L_BRACE expression _R_BRACE
+brackets_expression: _L_BRACKET expression _R_BRACKET
 
 // groups a base factor and an exponent factor to be evaluated in an exponentation.
 // this variant matches only exponentiations which may be used as arguments to functions.
@@ -62,8 +61,8 @@ _delimitedfactor: parenthesees_expression | brackets_expression | braces_express
 exponentiation_arg: basefactor_arg _CARET function_special_arg -> exponentiation
     | basefactor_arg _CARET (ADJOINT_TRANSPOSE_EXPONENT|ADJOINT_TRANSPOSE_EXPONENTS) -> exp_transpose
 
-?exponentiation_ext: (unit|_delimitedfactor|function_noarg) _CARET function_special_arg -> exponentiation
-    | (unit|_delimitedfactor|function_noarg) _CARET (ADJOINT_TRANSPOSE_EXPONENT|ADJOINT_TRANSPOSE_EXPONENTS) -> exp_transpose
+?exponentiation_ext: (_delimitedfactor|function_noarg) _CARET function_special_arg -> exponentiation
+    | (_delimitedfactor|function_noarg) _CARET (ADJOINT_TRANSPOSE_EXPONENT|ADJOINT_TRANSPOSE_EXPONENTS) -> exp_transpose
 
 // ======== Symbols ========
 
@@ -83,10 +82,6 @@ indexed_symbol: _non_indexed_symbol _UNDERSCORE (single_letter_symbol | _digit |
 // can be used to get the original symbol value,
 // or its defined value (if present)
 _symbol: _non_indexed_symbol | indexed_symbol
-
-// this rule optionally tries to create a unit, instead of a symbol, if bunits are used.
-// otherwise this is the same as the symbol rule.
-unit: _L_BRACE _symbol _R_BRACE
 
 // ======== Numbers ========
 
