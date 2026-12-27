@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 from lmat_cas_client.compiling.Compiler import (
+    CompileError,
     LatexToCasExprCompiler,
     LatexToDefStoreCompiler,
     LatexToLogicCasExprCompiler,
@@ -385,6 +386,125 @@ class TestLatexToCasExprCompiler:
 
         result = self._parse_single_expr(r"{km} + \sin{x} + \frac{a}{{J}} + b")
         assert result == u.km + sin(x) + a / u.joule + b
+
+    def test_braced_non_units_and_multi_symbol_units(self):
+        from lmat_cas_client.math_lib.units.UnitUtils import str_to_unit
+
+        a, b, c, d, m, s, t, x = symbols("a b c d m s t x")
+        mu, alpha, beta, ohm = symbols(r"\mu \alpha \beta \ohm")
+
+        # Non-unit braced expressions remain normal expressions.
+        assert self._parse_single_expr(r"{2 x}") == 2 * x
+        assert self._parse_single_expr(r"{a b}") == a * b
+        assert self._parse_single_expr(r"{m x}") == m * x
+        assert self._parse_single_expr(r"{m s}") == m * s
+        assert self._parse_single_expr(r"{c d}") == c * d
+        assert self._parse_single_expr(r"{\mu x}") == mu * x
+        assert self._parse_single_expr(r"{\alpha \beta}") == alpha * beta
+        assert self._parse_single_expr(r"{a b + c}") == a * b + c
+        assert self._parse_single_expr(r"{a b}^2") == (a * b) ** 2
+        assert (
+            self._parse_single_expr(r"{a b}", {"definitionsv2": [r"a := 5", r"b := 3"]})
+            == 15
+        )
+        assert (
+            self._parse_single_expr(
+                r"{\mu x}", {"definitionsv2": [r"\mu := 2", r"x := 4"]}
+            )
+            == 8
+        )
+
+        # Braces used as LaTeX argument delimiters do not coerce multi-symbol units.
+        milliohm = str_to_unit("mohm")
+        assert milliohm is not None
+        assert self._parse_single_expr(r"\sin{m \ohm}") == sin(m * ohm)
+        assert self._parse_single_expr(r"\sin{{m \ohm}}") == sin(milliohm)
+        assert self._parse_single_expr(r"e^{m \ohm}") == exp(m * ohm)
+        assert self._parse_single_expr(r"e^{{m \ohm} \cdot t}") == exp(milliohm * t)
+        assert self._parse_single_expr(r"\frac{m \ohm}{2}") == m * ohm / 2
+        assert self._parse_single_expr(r"\frac{{m \ohm}}{2}") == milliohm / 2
+
+        # Cyclic dependencies are still detected when braced expressions are not units.
+        with pytest.raises(CyclicDependencyError):
+            self._parse_single_expr(r"m", {"definitionsv2": [r"m := \sin{m}"]})
+        with pytest.raises(CyclicDependencyError):
+            self._parse_single_expr(r"m", {"definitionsv2": [r"m := e^{m}"]})
+        with pytest.raises(CyclicDependencyError):
+            self._parse_single_expr(r"m", {"definitionsv2": [r"m := {m x}"]})
+
+    def test_delimited_units_and_exact_no_unit_arg_positions(self):
+        import sympy.physics.units as u
+        from lmat_cas_client.math_lib.units.UnitUtils import str_to_unit
+
+        k, x = symbols("k x")
+        milliohm = str_to_unit("mohm")
+        assert milliohm is not None
+
+        # Parenthesized and bracketed braced units resolve as units even inside NoUnitStrat parents.
+        assert self._parse_single_expr(r"\sin({km})") == sin(u.kilometer)
+        assert self._parse_single_expr(r"\sin({m \ohm})") == sin(milliohm)
+        assert self._parse_single_expr(r"\sin[{km}]") == sin(u.kilometer)
+        assert self._parse_single_expr(r"\ln({km})") == log(u.kilometer)
+        assert self._parse_single_expr(r"({km})!") == factorial(u.kilometer)
+        assert self._parse_single_expr(r"({km}) \bmod 2") == Mod(u.kilometer, 2)
+        assert self._parse_single_expr(r"\sum_{k=1}^{5} ({km})") == Sum(
+            u.kilometer, (k, 1, 5)
+        )
+        assert self._parse_single_expr(r"\det({km})") == u.kilometer
+        assert self._parse_single_expr(r"\frac{\dd}{\dd x} ({km})") == 0
+
+        # gradient, hessian, jacobian treat braced units in expr as constants, not free variables.
+        assert self._parse_single_expr(r"\nabla({km})") == Matrix(0, 0, [])
+        assert self._parse_single_expr(r"\nabla_{{km}}") == Matrix(0, 0, [])
+        assert self._parse_single_expr(r"\mathbf{J}({km})") == Matrix(1, 0, [])
+        assert self._parse_single_expr(r"\nabla({km} x)") == Matrix([u.kilometer])
+        assert self._parse_single_expr(r"\mathbf{H}({km} x^2)") == Matrix([
+            [2 * u.kilometer]
+        ])
+        with pytest.raises(CompileError, match="found 0"):
+            self._parse_single_expr(r"\nabla_{{km}}(x)")
+        with pytest.raises(CompileError, match="varlist"):
+            self._parse_single_expr(r"\mathbf{H}({km})")
+
+        # Exact per-argument NoUnitStrat parity avoids false CyclicDependencyError.
+        assert self._parse_single_expr(
+            r"m", {"definitionsv2": [r"m := \sin({m})"]}
+        ) == sin(u.meter)
+        assert self._parse_single_expr(
+            r"m", {"definitionsv2": [r"m := \sin({m \ohm})"]}
+        ) == sin(milliohm)
+        assert self._parse_single_expr(
+            r"m", {"definitionsv2": [r"m := \sqrt[{m}]{2}"]}
+        ) == 2 ** (1 / u.meter)
+        assert self._parse_single_expr(
+            r"m", {"definitionsv2": [r"m := \sum_{k={m}}^{5} k"]}
+        ) == Sum(k, (k, u.meter, 5))
+        assert self._parse_single_expr(
+            r"m", {"definitionsv2": [r"m := \prod^{5}_{k={m}} k"]}
+        ) == Product(k, (k, u.meter, 5))
+        assert (
+            self._parse_single_expr(
+                r"m", {"definitionsv2": [r"m := \frac{\dd {m}}{\dd x}"]}
+            )
+            == 0
+        )
+        assert self._parse_single_expr(
+            r"m", {"definitionsv2": [r"m := \nabla({m})"]}
+        ) == Matrix(0, 0, [])
+
+        # True NoUnitStrat argument positions still detect cyclic dependencies.
+        with pytest.raises(CyclicDependencyError):
+            self._parse_single_expr(r"m", {"definitionsv2": [r"m := \sqrt[2]{m}"]})
+        with pytest.raises(CyclicDependencyError):
+            self._parse_single_expr(r"m", {"definitionsv2": [r"m := \sum_{k=1}^{m} k"]})
+        with pytest.raises(CyclicDependencyError):
+            self._parse_single_expr(r"m", {"definitionsv2": [r"m := \sum^{m}_{k=1} k"]})
+        with pytest.raises(CyclicDependencyError):
+            self._parse_single_expr(
+                r"m", {"definitionsv2": [r"m := \sum_{k=1}^{5} {m}"]}
+            )
+        with pytest.raises(CyclicDependencyError):
+            self._parse_single_expr(r"m", {"definitionsv2": [r"m := \nabla^{m}(x)"]})
 
     @pytest.mark.parametrize(
         "latex,environment,expected_expr",

@@ -239,6 +239,90 @@ class MultIr(Ir, LhsStrat, RhsStrat, MultStrat):
         return Resolved(self.lhs * self.rhs)
 
 
+class NoUnitStrat(ResolveStrategy):
+    """
+    Ir object is resolved as a normal expression without attempting unit conversion.
+    Used where braces act as LaTeX argument delimiters (e.g. \\sin{km}, e^{m}, \\frac{m}{s}).
+    """
+
+    _resolve_method: ClassVar[str] = "as_no_unit"
+
+    @abstractmethod
+    def as_no_unit(self) -> Resolved[Expr]:
+        pass
+
+
+class UnitOrExprStrat(ResolveStrategy):
+    """
+    Ir object is resolved as a unit if its raw symbols match a known unit,
+    otherwise as a normal expression.
+    """
+
+    _resolve_method: ClassVar[str] = "as_unit_or_expr"
+
+    @abstractmethod
+    def as_unit_or_expr(self) -> Resolved[Quantity | Expr]:
+        pass
+
+
+@final
+@frozen
+class SymbolSeqIr(Ir, MultStrat):
+    """
+    Intermediate representation of an implicit multiplication of symbols.
+    Preserves individual SymbolIr nodes so a parent braces_expression rule can inspect
+    the raw symbol sequence before symbol substitution occurs.
+    """
+
+    symbols: tuple[SymbolIr, ...]
+
+    _default_strat = MultStrat
+
+    @override
+    def as_mult(self) -> Resolved[Expr]:
+        result = self.symbols[0].as_default().value
+
+        for symbol in self.symbols[1:]:
+            result *= symbol.as_default().value
+
+        return Resolved(result)
+
+
+@final
+@frozen
+class BracedIr(Ir, UnitOrExprStrat, NoUnitStrat):
+    """
+    Intermediate representation of a brace-delimited symbol or symbol sequence `{...}`.
+    By default (in factor or exponent-base positions), attempts to interpret the braced
+    symbols as a unit before falling back to a normal expression. In LaTeX argument
+    delimiter positions, resolved via NoUnitStrat without unit conversion.
+    """
+
+    content: SymbolIr | SymbolSeqIr
+
+    _default_strat = UnitOrExprStrat
+
+    @override
+    def as_unit_or_expr(self) -> Resolved[Quantity | Expr]:
+        match self.content:
+            case SymbolIr():
+                unit = UnitUtils.symbols_to_unit((self.content.as_symbol().value.name,))
+                if unit is not None:
+                    return Resolved(unit)
+                return Resolved(cast(Expr, self.content.as_default().value))
+            case SymbolSeqIr():
+                unit = UnitUtils.symbols_to_unit(
+                    tuple(s.as_symbol().value.name for s in self.content.symbols)
+                )
+                if unit is not None:
+                    return Resolved(unit)
+                return Resolved(cast(Expr, self.content.as_default().value))
+
+    @override
+    def as_no_unit(self) -> Resolved[Expr]:
+        return Resolved(cast(Expr, self.content.as_default().value))
+
+
 @v_args(inline=True)
 class UndefinedAtomsTransformer(Transformer):
     """
@@ -279,18 +363,33 @@ class UndefinedAtomsTransformer(Transformer):
             Symbol(f"{formatter_text}{symbol_contents}{primes or ''}")
         )
 
-    @ir_strat(unit_symbol_ir=SupportsBubbleUp)
-    def unit(self, unit_symbol_ir: Ir) -> Quantity | Symbol | Expr:
+    @ir_strat(content=SupportsBubbleUp)
+    def parenthesees_expression(self, content: Ir | Expr) -> Ir | Expr:
+        match content:
+            case BracedIr():
+                return cast(Expr, content.as_default().value)
+            case _:
+                return content
 
-        assert isinstance(unit_symbol_ir, SymbolStrat)
-        unit_symbol: Symbol = unit_symbol_ir.as_symbol().value
+    @ir_strat(content=SupportsBubbleUp)
+    def brackets_expression(self, content: Ir | Expr) -> Ir | Expr:
+        match content:
+            case BracedIr():
+                return cast(Expr, content.as_default().value)
+            case _:
+                return content
 
-        unit = UnitUtils.str_to_unit(unit_symbol.name)
-
-        if unit is not None:
-            return unit
-        else:
-            return cast(Expr, unit_symbol_ir.as_default().value)
+    @ir_strat(content=SupportsBubbleUp)
+    def braces_expression(self, content: Ir | Expr) -> Ir | Expr:
+        match content:
+            case SymbolIr() | SymbolSeqIr():
+                return BracedIr(content)
+            case BracedIr():
+                # Nested braces like \sin{{km}} or \frac{{m \ohm}}{2}:
+                # the inner braces are in an expression position, so resolve them as a unit if valid.
+                return cast(Expr, content.as_default().value)
+            case _:
+                return content
 
     @ir_strat(func_head=SymbolStrat)
     def maybe_function_application(

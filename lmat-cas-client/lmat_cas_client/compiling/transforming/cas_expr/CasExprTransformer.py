@@ -14,13 +14,16 @@ from lmat_cas_client.compiling.transforming.cas_expr.FunctionsTransformer import
     BuiltInFunctionsTransformer,
 )
 from lmat_cas_client.compiling.transforming.cas_expr.UndefinedAtomsTransformer import (
+    NoUnitStrat,
     RhsStrat,
+    SymbolIr,
+    SymbolSeqIr,
     UndefinedAtomsTransformer,
 )
 from lmat_cas_client.compiling.transforming.ComposeTransformers import (
     compose_transformers,
 )
-from lmat_cas_client.compiling.transforming.Ir import ir_strat
+from lmat_cas_client.compiling.transforming.Ir import Ir, SupportsBubbleUp, ir_strat
 from lmat_cas_client.compiling.transforming.TransformerRunner import TransformerRunner
 from lmat_cas_client.math_lib import MatrixUtils
 from sympy import *
@@ -234,17 +237,24 @@ class CasExprTransformer(Transformer):
         return result
 
     @v_args(inline=True)
-    @ir_strat()
-    def implicit_multiplication(self, *factors: Expr) -> Expr:
-        result = factors[0]
+    @ir_strat(factors=SupportsBubbleUp)
+    def implicit_multiplication(self, *factors: Expr | Ir) -> Expr | Ir:
+        if all(isinstance(factor, SymbolIr) for factor in factors):
+            return SymbolSeqIr(cast(tuple[SymbolIr, ...], factors))
 
-        for factor in factors[1:]:
+        resolved_factors = [
+            cast(Expr, factor.as_default().value) if isinstance(factor, Ir) else factor
+            for factor in factors
+        ]
+        result = resolved_factors[0]
+
+        for factor in resolved_factors[1:]:
             result *= factor
 
         return result
 
     @v_args(inline=True)
-    @ir_strat(base=RhsStrat)
+    @ir_strat(base=RhsStrat, exponent=NoUnitStrat)
     def exponentiation(self, base: Expr, exponent: Expr) -> Expr:
         # special matrix notation.
         if isinstance(exponent, Symbol) and MatrixUtils.is_matrix(base):
